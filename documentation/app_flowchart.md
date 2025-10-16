@@ -1,14 +1,22 @@
 flowchart TD
-  Start[Landing Page]
-  SignUpPage[Sign Up Page]
-  SignInPage[Sign In Page]
-  AuthAPI[Authentication API Endpoint]
-  DashboardPage[Dashboard Page]
-  Start -->|Select Sign Up| SignUpPage
-  Start -->|Select Sign In| SignInPage
-  SignUpPage -->|Submit Credentials| AuthAPI
-  SignInPage -->|Submit Credentials| AuthAPI
-  AuthAPI -->|Success| DashboardPage
-  AuthAPI -->|Error| SignUpPage
-  AuthAPI -->|Error| SignInPage
-  DashboardPage -->|Click Logout| Start
+    Start[Start]
+    Start --> AuthCheck{User authenticated}
+    AuthCheck -- No --> Login[Login Page]
+    AuthCheck -- Yes --> Dashboard[Dashboard]
+    Login -- Submit credentials --> AuthProcess[Authenticate user]
+    Login -- Go to sign up --> Signup[Sign Up Page]
+    Signup -- Submit registration --> AuthProcess
+    AuthProcess --> AuthCheck
+    Dashboard -- Play game --> Play[Play Game]
+    Dashboard -- View leaderboard --> Leaderboard[Leaderboard]
+    Dashboard -- Settings --> Settings[Settings]
+    Play --> GameBoard[Game Board]
+    GameBoard -- Game over --> SubmitScore[Submit Score]
+    SubmitScore --> API[Scores API]
+    API --> Database[Database]
+    Database --> Dashboard
+    Leaderboard -- Fetch data --> API
+    API --> LeaderboardDisplay[Display leaderboard]
+    LeaderboardDisplay --> Dashboard
+    Settings -- Change theme --> ThemeSwitch[Switch Theme]
+    ThemeSwitch --> Dashboard

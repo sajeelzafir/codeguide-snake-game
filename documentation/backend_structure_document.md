@@ -1,179 +1,145 @@
 # Backend Structure Document
 
-This document outlines the backend architecture, hosting, and infrastructure for the **codeguide-starter** project. It uses plain language so anyone can understand how the backend is set up and how it supports the application.
-
 ## 1. Backend Architecture
 
-- **Framework and Design Pattern**
-  - We use **Next.js API Routes** to handle all server-side logic. These routes live alongside the frontend code in the same repository, making development and deployment simpler.
-  - The backend follows a **layered pattern**:
-    1. **API Layer**: Receives requests (login, registration, data fetch).  
-    2. **Service Layer**: Contains the core business logic (user validation, password hashing).  
-    3. **Data Access Layer**: Talks to the database via a simple ORM (e.g., Prisma or TypeORM).
+Our backend is built on top of Next.js API routes and follows a lightweight, serverless-style design. It leverages familiar patterns and frameworks to ensure it scales smoothly, stays easy to maintain, and performs well under load.
 
-- **Scalability**
-  - Stateless API routes can scale horizontally—new instances can spin up on demand.  
-  - We can add caching or a message queue (e.g., Redis or RabbitMQ) without changing the core code.
+### Key Components
+- Next.js API Routes: Each endpoint is a standalone function that runs on demand, keeping the server stateless and easy to scale.
+- Drizzle ORM: Provides type-safe database access to PostgreSQL, reducing runtime errors and streamlining query building.
+- Authentication Library (better-auth): Handles user sessions and secure password management out of the box.
+- Middleware: Custom middleware ensures that protected routes verify user sessions before proceeding.
 
-- **Maintainability**
-  - Code for each feature is grouped by route (authentication, dashboard).  
-  - A service layer separates complex logic from request handling.
-
-- **Performance**
-  - Lightweight Node.js handlers keep response times low.  
-  - Future use of database connection pooling and Redis for caching repeated queries.
+### How It Supports Our Goals
+- Scalability: Serverless functions spin up on demand (Vercel), so we only pay for what we use and can handle sudden traffic spikes.
+- Maintainability: Clear separation of concerns (API routes, authentication logic, data models) means each part can be updated independently.
+- Performance: Lightweight functions start quickly, and Drizzle’s minimal SQL wrapper keeps queries fast and predictable.
 
 ## 2. Database Management
 
-- **Database Choice**
-  - We recommend **PostgreSQL** for structured data and reliable transactions.  
-  - In-memory caching can be added later with **Redis** for session tokens or frequently read data.
+We use a relational database (PostgreSQL) to store user accounts, game scores, and related metadata. Drizzle ORM sits between our code and the database, offering:
 
-- **Data Storage and Access**
-  - Use an ORM like **Prisma** or **TypeORM** to map JavaScript/TypeScript objects to database tables.
-  - Connection pooling ensures efficient use of database connections under load.
-  - Migrations track schema changes over time, keeping development, staging, and production in sync.
+- **Type Safety**: Schema definitions in TypeScript ensure compile-time checks.
+- **Migration Support**: Simple scripts to evolve the database schema as the game grows.
+- **Connection Pooling**: The ORM manages database connections efficiently.
 
-- **Data Practices**
-  - Passwords are never stored in plain text—they are salted and hashed with **bcrypt** before saving.
-  - All outgoing data is typed and validated to prevent malformed records.
+Data access patterns:
+- Read-heavy for leaderboards (cached at the CDN edge when possible).
+- Write operations on score submissions (small, frequent inserts).
+- Auth flows (login, signup) read and write to the users table.
 
 ## 3. Database Schema
 
-### Human-Readable Format
+Below is our SQL schema for PostgreSQL. It includes two main tables: `users` and `scores`.
 
-- **Users**
-  - **id**: Unique identifier  
-  - **email**: User’s email address (unique)  
-  - **password_hash**: Securely hashed password  
-  - **created_at**: Account creation timestamp
-
-- **Sessions**
-  - **id**: Unique session record  
-  - **user_id**: Links to a user  
-  - **token**: Random string for authentication  
-  - **expires_at**: When the token stops working  
-  - **created_at**: When the session was created
-
-- **DashboardItems** *(optional for dynamic data)*
-  - **id**: Unique record  
-  - **title**: Item title  
-  - **content**: Item details  
-  - **created_at**: When the item was added
-
-### SQL Schema (PostgreSQL)
 ```sql
--- Users table
+-- Users table stores player accounts
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
   email VARCHAR(255) UNIQUE NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Sessions table
-CREATE TABLE sessions (
+-- Scores table stores each game result linked to a user
+CREATE TABLE scores (
   id SERIAL PRIMARY KEY,
-  user_id INT REFERENCES users(id) ON DELETE CASCADE,
-  token VARCHAR(255) UNIQUE NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  score INTEGER NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Dashboard items table
-CREATE TABLE dashboard_items (
-  id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  content TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
+-- Index to speed up leaderboard queries
+CREATE INDEX idx_scores_score_desc ON scores(score DESC);
 ```  
 
 ## 4. API Design and Endpoints
 
-- **Approach**: We follow a **RESTful** style, grouping related endpoints under `/api` directories.
+We expose a set of RESTful endpoints via Next.js API routes. Each endpoint returns JSON and follows a clear request/response contract.
 
-- **Key Endpoints**
-  - `POST /api/auth/register`  
-    • Accepts `{ email, password }`  
-    • Creates a new user and issues a session token  
-  - `POST /api/auth/login`  
-    • Accepts `{ email, password }`  
-    • Verifies credentials and returns a session token  
-  - `POST /api/auth/logout`  
-    • Invalidates the session token on the server  
-  - `GET /api/dashboard/data`  
-    • Requires a valid session  
-    • Returns user-specific data or dashboard items  
+### Authentication
+- `POST /api/auth/signup`  
+  Purpose: Create a new user account.  
+  Body: `{ email, password }`  
+  Response: `{ user: { id, email }, token }`
 
-- **Communication**
-  - Frontend sends JSON requests; backend replies with JSON and appropriate HTTP status codes.  
-  - Protected routes check for a valid session token (in cookies or Authorization header).
+- `POST /api/auth/login`  
+  Purpose: Sign in an existing user.  
+  Body: `{ email, password }`  
+  Response: `{ user: { id, email }, token }`
+
+- `GET /api/auth/me`  
+  Purpose: Retrieve current user profile.  
+  Auth: Requires valid session token.  
+  Response: `{ id, email, created_at }`
+
+### Game Data
+- `POST /api/scores`  
+  Purpose: Submit a finished game score.  
+  Auth: Requires valid session.  
+  Body: `{ score }`  
+  Response: `{ id, user_id, score, created_at }`
+
+- `GET /api/leaderboard`  
+  Purpose: Fetch top scores across all players.  
+  Params: `?limit=10` (optional)  
+  Response: `[{ user_id, email, score, created_at }, …]`
+
+- `GET /api/scores`  
+  Purpose: Fetch scores for the logged-in user.  
+  Auth: Requires valid session.  
+  Response: `[{ id, score, created_at }, …]`
 
 ## 5. Hosting Solutions
 
-- **Cloud Provider**:  
-  - **Vercel** (recommended) offers seamless Next.js deployments, auto-scaling, and built-in CDN.  
-  - Alternatively, **Netlify** or any Node.js-capable host will work.
+### Production
+- **Vercel**: Our front end and API routes are deployed as serverless functions on the Vercel platform. Benefits:  
+  - Global edge network for low-latency responses  
+  - Built-in CDN for static assets  
+  - Automatic HTTPS and domain management
 
-- **Benefits**
-  - **Reliability**: Global servers and failover across regions.  
-  - **Scalability**: Auto-scale serverless functions based on traffic.  
-  - **Cost-Effectiveness**: Pay-per-use model means low cost for small projects.
+- **Managed PostgreSQL** (e.g., AWS RDS, Supabase, or ElephantSQL)  
+  Benefits: automated backups, high availability, and easy scaling.
+
+### Development
+- **Docker & Docker Compose**: One-command setup spins up:  
+  - Next.js server (dev mode)  
+  - PostgreSQL database container  
+  - Shared network and volumes for persistent data
 
 ## 6. Infrastructure Components
 
-- **Load Balancer**
-  - Provided by the hosting platform—distributes API requests across function instances.
-
-- **CDN (Content Delivery Network)**
-  - Vercel’s global edge network caches static assets (CSS, JS, images) for faster page loads.
-
-- **Caching**
-  - **Redis** (optional) for session storage or caching dashboard queries to reduce database load.
-
-- **Object Storage**
-  - For file uploads or backups, integrate with AWS S3 or similar services.
-
-- **Message Queue**
-  - In future, use **RabbitMQ** or **Kafka** for background tasks (e.g., email notifications).
+- **Load Balancing**: Handled automatically by Vercel across multiple edge regions.
+- **CDN**: Vercel’s CDN caches static content (JS, CSS, images) and can cache API responses for public data like the leaderboard.
+- **Connection Pooling**: Drizzle ORM or a pooling middleware ensures the database isn’t overwhelmed by connections from serverless instances.
+- **Environment Variables**: Securely store secrets (DB credentials, JWT secret) via Vercel’s dashboard or `.env` locally.
 
 ## 7. Security Measures
 
-- **Authentication & Authorization**
-  - Passwords hashed with **bcrypt** and salted.  
-  - Session tokens stored in secure, HttpOnly cookies or Authorization headers.  
-  - Protected endpoints verify tokens before proceeding.
-
-- **Data Encryption**
-  - **HTTPS/TLS** encrypts data in transit.  
-  - Database connections use SSL to encrypt data between the app and the database.
-
-- **Input Validation**
-  - Every incoming request is validated (e.g., valid email format, password length) to prevent SQL injection or other attacks.
-
-- **Web Security Best Practices**
-  - Enable **CORS** policies to limit allowed origins.  
-  - Use **CSRF tokens** or same-site cookies to prevent cross-site requests.  
-  - Set secure headers with **Helmet** or a similar middleware.
+- **Password Hashing**: `bcrypt` hashes and salts user passwords before storage.
+- **Authentication**: Token-based sessions (JWT or encrypted cookies) with automatic expiry.
+- **Authorization**: Middleware on protected routes verifies the token and loads the user context.
+- **Transport Security**: HTTPS/TLS enforced at the edge (Vercel) and for database connections.
+- **Data Encryption at Rest**: Managed database service encrypts backups and storage volumes.
+- **Input Validation**: All API inputs are validated and sanitized to prevent injection attacks.
+- **Rate Limiting (Optional)**: Can be added via Vercel edge functions or a simple in-memory store for score submissions.
 
 ## 8. Monitoring and Maintenance
 
-- **Performance Monitoring**
-  - Integrate **Sentry** or **LogRocket** for real-time crash reporting and performance tracing.  
-  - Use Vercel’s built-in analytics to track request latencies and error rates.
-
-- **Logging**
-  - Structured logs (JSON) for all API requests and errors, shipped to a log management service like **Datadog** or **Logflare**.
-
-- **Health Checks**
-  - Define a `/health` endpoint that returns a 200 status if the service is up and the database is reachable.
-
-- **Maintenance Strategies**
-  - Automated migrations run on deploy to keep the database schema up to date.  
-  - Scheduled dependency audits and security scans (e.g., `npm audit`).
-  - Regular backups of the database (daily or weekly depending on usage).
+- **Logging**: Vercel’s built-in logs capture request/response cycles, errors, and serverless function performance.
+- **Error Tracking**: Integrate tools like Sentry or LogRocket for real-time alerts on exceptions.
+- **Database Health**: Use the managed provider’s dashboard for metrics (CPU, memory, connections) and set up automated alerts on thresholds.
+- **Backups & Migrations**:
+  - Automatic daily backups by the managed DB provider.
+  - Drizzle ORM migration scripts track schema changes and can be run as part of the CI/CD pipeline.
+- **Dependency Updates**: Regularly upgrade Next.js, Drizzle, and other libraries using automated tools (Dependabot or Renovate).
 
 ## 9. Conclusion and Overall Backend Summary
 
-The backend for **codeguide-starter** is built on Next.js API Routes and Node.js, paired with PostgreSQL for data and optional Redis for caching. It follows a clear layered architecture that keeps code easy to maintain and extend. With RESTful endpoints for authentication and data, secure practices like password hashing and HTTPS, and hosting on Vercel for scalability and global performance, this setup meets the project’s goals for a fast, secure, and developer-friendly foundation. Future enhancements—such as background job queues, advanced monitoring, or richer data models—can be added without disrupting the core structure.
+This backend is designed to be reliable, secure, and easy to extend. By building on Next.js API routes and Drizzle ORM with PostgreSQL, we achieve:
+
+- **Rapid Development**: Pre-wired auth, database access, and deployment pipelines let you focus on the Snake game logic.
+- **Scalability**: Serverless functions plus a managed database ensure we can handle growth without major re-architecture.
+- **Maintainability**: Clear folder structure, strong typing, and automated migrations keep the codebase organized and safe.
+
+With this foundation in place, adding new features—like enhanced leaderboards, social sharing, or in-game achievements—becomes a matter of writing simple API routes, updating the schema, and wiring up new components. You can confidently build out a full-featured Snake game experience backed by a rock-solid server architecture.

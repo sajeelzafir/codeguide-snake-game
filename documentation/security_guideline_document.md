@@ -1,116 +1,108 @@
-# Security Guidelines for codeguide-starter
+# Security Guideline Document for codeguide-starter-snake-game
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
+This document defines security best practices and requirements for the **codeguide-starter-snake-game** project, a Next.js full-stack template extended to host a web-based Snake game with persistent user data. Implement these guidelines throughout your development lifecycle to ensure a robust, secure, and maintainable application.
 
 ---
 
 ## 1. Security by Design
-
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
-
----
+- Integrate security reviews into every design and sprint planning session.
+- Clearly define trust boundaries (e.g., client vs. server vs. database).
+- Threat model new features (e.g., score submission endpoints) before implementation.
+- Leverage automated security testing in CI/CD (SCA, ESLint security plugins).
 
 ## 2. Authentication & Access Control
-
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
-
-### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
-
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
-
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
-
----
+1. **User Authentication**
+   - Continue using the built-in authentication system (`better-auth`).
+   - Enforce strong password policies: minimum 12 characters, mixed case, symbols.
+   - Use bcrypt with per-user salt; consider migrating to Argon2 for future hardening.
+2. **Session Management & JWTs**
+   - Issue unguessable session IDs or signed JWTs; validate `exp` and `iat` on every API call.
+   - Set session timeout: idle (15 min) and absolute (8 hr).
+   - Store session tokens in `HttpOnly`, `Secure`, `SameSite=Strict` cookies.
+3. **Role-Based Access Control (RBAC)**
+   - Define a `player` role with minimal permissions: access to `/play`, `/api/scores`, `/api/leaderboard`.
+   - Deny all other API routes by default; explicitly allow in route middleware.
+4. **Multi-Factor Authentication (MFA)**
+   - Plan MFA for high-score modifications or administrative actions.
+   - Integrate TOTP or WebAuthn for optional second factor.
 
 ## 3. Input Handling & Processing
-
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
-
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
-
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
-
----
+- **Server-Side Validation**: Validate all incoming JSON payloads (score submissions, leaderboard queries) using a schema validator (e.g., Zod).
+- **Prevent Injection**:
+  - Rely on Drizzle ORM’s parameterized queries to avoid SQL injection.
+  - Never interpolate user input into raw SQL or OS commands.
+- **XSS & Output Encoding**:
+  - Encode all user-supplied strings (e.g., player names) when rendering in React.
+  - Use a strict Content Security Policy to block inline scripts (`script-src 'self'; object-src 'none';`).
+- **Redirect Validation**:
+  - If redirecting after login/logout, validate `redirect` targets against an allow-list of internal paths.
+- **File Uploads**: (If any future file uploads are introduced)
+  - Limit file types and sizes; scan files for malware; store outside `/public`.
 
 ## 4. Data Protection & Privacy
-
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
-
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
-
----
+- **Encryption in Transit**: Enforce HTTPS (TLS 1.2+) on Vercel and locally. Redirect HTTP → HTTPS.
+- **Encryption at Rest**:
+  - Rely on the database’s native encryption (e.g., Transparent Data Encryption).
+  - Ensure backups are encrypted.
+- **Secrets Management**:
+  - Do not hard-code database credentials or API keys.
+  - Store secrets in environment variables on Vercel or use a Vault service.
+- **Least Privilege**:
+  - Grant the database user only `INSERT`/`SELECT` on the `scores` table, and `SELECT`/`UPDATE` on `users` where needed.
+- **Data Retention & Privacy**:
+  - Comply with GDPR/CCPA: provide endpoints for users to delete their account and associated scores.
+  - Mask or purge PII on user request.
 
 ## 5. API & Service Security
-
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
-
----
+1. **Endpoint Protection**
+   - Secure `/api/scores` (POST) and `/api/leaderboard` (GET) using session or JWT middleware.
+   - Validate and sanitize request bodies with a shared validator.
+2. **Rate Limiting & Throttling**
+   - Apply per-user rate limits (e.g., 100 score submissions per day) using a middleware like `express-rate-limit` or Vercel Edge config.
+3. **CORS**
+   - Restrict CORS to your game’s origin(s) only. Avoid wildcards.
+4. **API Versioning**
+   - Prefix game endpoints with `/api/v1/` to manage future changes gracefully.
+5. **Minimal Data Exposure**
+   - Return only necessary fields in JSON responses (e.g., `username`, `score`, `createdAt`).
 
 ## 6. Web Application Security Hygiene
-
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
-
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
+- **Security Headers** (via `next.config.js` or a custom server):
   - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
+  - `Content-Security-Policy` as above
   - `X-Content-Type-Options: nosniff`
   - `X-Frame-Options: DENY`
   - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
-
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
-
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
-
----
+- **CSRF Protection**
+  - For state-changing requests (if not purely token-based), implement anti-CSRF tokens via `next-auth` or a similar library.
+- **Cookie Security**
+  - All cookies must include `HttpOnly`, `Secure`, and `SameSite=Strict`.
+- **Clickjacking Defense**
+  - Enforce `X-Frame-Options: DENY` or CSP `frame-ancestors 'none'`.
+- **Subresource Integrity (SRI)**
+  - When loading any external script or style, include `integrity` and `crossorigin` attributes.
 
 ## 7. Infrastructure & Configuration Management
-
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
-
----
+- **Docker Hardening**:
+  - Build images with a non-root user.
+  - Minimize layers; exclude dev dependencies in production image.
+  - Do not expose Postgres ports to the public internet; use Docker Compose network only.
+- **Server Hardening**:
+  - Disable default headers revealing frameworks/versions.
+  - Keep the underlying Node.js and OS packages up to date.
+- **CI/CD Security**:
+  - Store environment variables securely in Vercel or GitHub Secrets.
+  - Require reviews and passing tests before merging to `main`.
+  - Scan pull requests with an SCA tool (e.g., Dependabot, Snyk).
+- **Disable Debug in Production**:
+  - Use `NODE_ENV=production` to turn off detailed error messages and stack traces.
 
 ## 8. Dependency Management
-
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
+- Maintain a `package-lock.json` or `yarn.lock` for deterministic builds.
+- Regularly audit dependencies (`npm audit`, `yarn audit`).
+- Pin major versions of critical libraries (React, Next.js, Drizzle).
+- Remove unused packages to reduce attack surface.
 
 ---
 
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+By adhering to these guidelines, the **codeguide-starter-snake-game** will maintain a strong security posture, protect user data, and ensure a reliable gaming experience for all players.

@@ -1,117 +1,112 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document: Full-Stack Web-Based Snake Game
 
 ## 1. Project Overview
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
+This project is a full-stack, web-based implementation of the classic Snake game, built on top of a Next.js starter template. It leverages existing authentication, theming, UI components, and database infrastructure so that developers can focus on implementing the core game logic and user experience. Players will sign up or log in, play the Snake game in their browser, and have their high scores saved and displayed on a global leaderboard.
 
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
-
----
+The primary goal is to provide a polished, responsive game with persistent user data. Success is measured by a seamless sign-up/login flow, a smooth 60 fps game loop, reliable score storage, and an intuitive UI for the dashboard and leaderboard. A secondary objective is to demonstrate the extensibility of the starter codebase by adding game-specific components (GameBoard, Snake, Food) and API endpoints for score management.
 
 ## 2. In-Scope vs. Out-of-Scope
 
 ### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+- User registration and login via email/password (bcrypt-hashed) using existing auth routes.  
+- A `/play` page hosting the Snake game component.  
+- Core Snake game logic: grid rendering, snake movement, food spawning, collision detection, score tracking.  
+- Keyboard arrow-key controls for snake direction.  
+- Game-over modal/dialog showing final score and "Play Again" button.  
+- Backend API endpoints:  
+  - POST `/api/scores` to submit the final score.  
+  - GET `/api/leaderboard` to fetch top scores.  
+- Persistent score storage in PostgreSQL via Drizzle ORM (scores table with `userId`, `score`, `createdAt`).  
+- Leaderboard table component on a `/leaderboard` page or user dashboard.  
+- User dashboard enhancements: display personal best, recent games, and a link to play again.  
+- Theming support: light/dark mode toggle.  
+- Docker and Docker Compose configuration for local development (app + database).  
+- Basic unit tests for core game functions (collision detection, score incrementing).  
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
-
----
+### Out-of-Scope (Future Phases)
+- Real-time multiplayer or head-to-head mode.  
+- Social features (chat, friend lists).  
+- Mobile-native app (React Native or SwiftUI).  
+- AI-powered game hints or bots.  
+- Custom skins beyond global theming.  
+- Advanced analytics or heatmaps of player behavior.  
 
 ## 3. User Flow
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
+A first-time visitor lands on the home page and is prompted to sign up or log in. After creating an account (email, password) they are redirected to a protected dashboard. From the dashboard they can view personal stats—best score, recent sessions—and click a "Play Snake" button in the navigation or main content area.
 
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
-
----
+Clicking "Play Snake" brings the user to the `/play` screen. The game board displays a grid (20×20 by default), the score at the top, and an on-screen theme toggle. The user controls the snake via arrow keys. When the snake collides with itself or a boundary, a game-over dialog appears showing the final score, with options to submit the score and replay or return to the dashboard. Submitting the score triggers a POST to `/api/scores`, and upon success the dashboard and leaderboard pages update to reflect the new high score.
 
 ## 4. Core Features
 
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
-
----
+- **Authentication**  
+  - Email/password sign-up and login (bcrypt).  
+  - Protected routes for `/dashboard` and `/play`.
+- **Game Engine**  
+  - `GameBoard` component handling the game loop (using `requestAnimationFrame` / `setInterval`).  
+  - `Snake` and `Food` subcomponents for rendering.  
+  - State management via React hooks (`useReducer` or `useState`).  
+  - Collision detection (self and wall).  
+  - Score counter and increment logic.
+- **Input Handling**  
+  - Keyboard event listeners for arrow keys.  
+  - Debounce or lockout to prevent rapid direction reversal.
+- **API Endpoints**  
+  - POST `/api/scores`: receive `{ score }`, validate session, insert record.  
+  - GET `/api/leaderboard`: return top N scores with associated usernames and timestamps.
+- **User Dashboard & Leaderboard**  
+  - Extended dashboard displaying personal bests and recent games.  
+  - Leaderboard table component to show global high scores.
+- **UI & Theming**  
+  - Tailwind CSS for styling the grid and components.  
+  - `shadcn/ui` components for buttons, dialogs, tables.  
+  - `next-themes` integration for light/dark mode.
+- **Persistence**  
+  - Drizzle ORM schema extension: `scores` table.  
+  - PostgreSQL database connection.
+- **Development & Deployment**  
+  - Docker Compose for local dev.  
+  - Vercel deployment support.
+- **Testing**  
+  - Unit tests (Jest + React Testing Library) for core game utilities.
 
 ## 5. Tech Stack & Tools
 
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
-
----
+- Frontend: Next.js 13 (app router), React, TypeScript, Tailwind CSS, `shadcn/ui`, `next-themes`.  
+- Backend: Next.js API routes, Node.js, TypeScript, bcrypt for password hashing.  
+- Database: PostgreSQL, Drizzle ORM for type-safe schema and queries.  
+- DevOps: Docker, Docker Compose, Vercel (for production).  
+- Code Quality: ESLint, Prettier, TypeScript.  
+- Testing: Jest, React Testing Library.  
+- IDE: VS Code (recommended), with Docker and ESLint plugins.
 
 ## 6. Non-Functional Requirements
 
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
-- **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
-
----
+- **Performance**: 60 fps target for the game loop on modern desktops. API response times under 200 ms.  
+- **Scalability**: Support at least 1,000 concurrent users without DB bottlenecks (use connection pooling).  
+- **Security**: SSL/TLS for all requests. Secure session handling via HTTP-only cookies. Passwords hashed with bcrypt. Rate-limit score submissions (e.g., max 1 per second).  
+- **Usability**: Responsive layout for desktop and tablet. Keyboard-only controls must work without mouse.  
+- **Accessibility**: Ensure keyboard focus states are visible; use ARIA labels for dialogs.  
+- **Compliance**: GDPR-ready user data handling; clear privacy policy placeholder.
 
 ## 7. Constraints & Assumptions
 
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
-
----
+- Assumes availability of Next.js v13 and Node.js 16+.  
+- PostgreSQL v13+ must be provisioned (local via Docker).  
+- Drizzle ORM is already configured for `auth` schema; we will extend it.  
+- Browser support: latest Chrome, Firefox, Edge—no IE11.  
+- Single-player game only; no real-time sync across clients.  
+- Users have modern keyboards for arrow-key input.
 
 ## 8. Known Issues & Potential Pitfalls
 
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
-
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
-
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
-
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
-
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **Game Loop Drift**: Using `setInterval` may cause drift at low frame rates. Mitigation: prefer `requestAnimationFrame` and time-based delta calculations.  
+- **Rapid Key Presses**: Snake reversing on quick inputs can cause unintended self-collisions. Mitigation: ignore opposite-direction inputs until next frame.  
+- **API Rate Limits**: If a user rapidly refreshes or replays, score submissions may overload the endpoint. Mitigation: implement server-side rate limiting and client debounce.  
+- **DB Migrations**: Extending the Drizzle schema requires careful migration to avoid data loss. Mitigation: use a migration tool or script to add the `scores` table in a transactional manner.  
+- **Mobile Responsiveness**: While desktop is primary, ensure the grid scales on tablets. Pitfall: very small screens may break layout. Mitigation: set minimum grid cell sizes and breakpoints.
 
 ---
 
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+This document provides a detailed blueprint for the AI model to generate all subsequent technical artifacts—tech stack docs, file structures, API specs, front-end and back-end guidelines—without ambiguity. If any detail above needs clarification, refer back to this PRD as the single source of truth.

@@ -1,180 +1,124 @@
-# Frontend Guideline Document
+# Frontend Guideline Document for codeguide-starter-snake-game
 
-This document explains, in simple terms, how the frontend of the `codeguide-starter` project is structured, styled, and built. Anyone—technical or not—can read this and understand which tools are used, how components fit together, and what practices keep the app fast, reliable, and easy to maintain.
-
----
+This document outlines the frontend architecture, design principles, and technologies used in the codeguide-starter-snake-game project. It is written in everyday language so that anyone—technical or not—can understand how the frontend is set up and how to extend it for building a web-based Snake game.
 
 ## 1. Frontend Architecture
 
-**Core Frameworks and Libraries**
-- **Next.js (App Router)**: A React-based framework that provides file-based routing, server-side rendering (SSR), static site generation (SSG), and built-in API endpoints all in one project.
-- **React 18**: The library for building user interfaces using components and hooks.
-- **TypeScript**: A superset of JavaScript that adds static types, helping catch errors early and making the code easier to understand and refactor.
+### Frameworks and Libraries
+- **Next.js (App Router)**: Powers page-based routing, server-side rendering, and API routes. Its file-system routing makes it easy to add new pages like `/play` or `/leaderboard`.
+- **React**: Provides the building blocks for UI components, including the dynamic game board, menus, dialogs, and score displays.
+- **TypeScript**: Ensures all components and game logic (e.g., snake position, score structure) are strongly typed, reducing runtime errors.
+- **Tailwind CSS**: A utility-first CSS framework for rapidly designing responsive layouts, game grids, and UI elements without writing custom CSS from scratch.
+- **shadcn/ui**: A collection of pre-built, accessible UI components (buttons, dialogs, tables) that integrate seamlessly with Tailwind.
+- **next-themes**: Manages light and dark theme switching and persists the user’s choice in local storage.
 
-**How It’s Organized**
-- The `app/` folder holds all pages and layouts. Each URL path corresponds to a folder:
-  - `/app/sign-in` and `/app/sign-up` for authentication pages.
-  - `/app/dashboard` for the protected user area.
-  - API routes live under `/app/api/auth/route.ts`.
-- Each route folder contains:
-  - `page.tsx` (the UI for that page)
-  - `layout.tsx` (wrapping structure, like headers or sidebars)
-  - Styles (e.g., `theme.css` in the dashboard).
-
-**Why This Works**
-- **Scalability**: Adding new pages or features means creating new folders with their own layouts and pages. You don’t have to touch a central router file.
-- **Maintainability**: Code is separated by feature. Backend logic (API routes) lives alongside the frontend code for that feature, reducing context-switching.
-- **Performance**: Next.js pre-renders pages where possible and splits code by route, so users download only what’s needed.
-
----
+### How It Supports Scalability, Maintainability, and Performance
+- **File-Based Organization**: Next.js `app/` and `components/` folders keep code modular and predictable when adding new features.
+- **Component-Driven**: Encapsulating UI logic in small, reusable components (e.g., `GameBoard`, `Snake`, `Food`) makes the codebase easier to maintain and scale.
+- **Type Safety**: TypeScript catches errors at build time, making large codebases safer to modify.
+- **Utility-First Styling**: Tailwind’s purge process removes unused CSS, keeping the final bundle small.
+- **Built-In Optimizations**: Next.js automatically splits code, optimizes images, and pre-renders pages where possible for faster load times.
 
 ## 2. Design Principles
 
-1. **Usability**: Forms give instant feedback. Buttons and links are clearly labeled.
-2. **Accessibility**: Semantic HTML, proper color contrast, and focus outlines ensure people using screen readers or keyboards can navigate easily.
-3. **Responsiveness**: Layouts adapt from mobile (320px) up to large desktop screens. CSS media queries ensure content resizes and stacks neatly.
-4. **Consistency**: Shared global layout and styling mean pages look and feel like part of the same app.
+### Usability
+- **Clear Navigation**: Consistent menus and buttons (provided by shadcn/ui) guide users through login, gameplay, dashboards, and leaderboards.
+- **Intuitive Controls**: Keyboard controls (arrow keys) for the Snake game, with clear on-screen instructions.
 
-**How We Apply Them**
-- Form fields use `aria-*` attributes and visible labels.
-- Error messages appear inline under inputs.
-- Navigation elements (header, sidebar) appear in every layout.
-- Breakpoints at 480px, 768px, and 1024px guide responsive adjustments.
+### Accessibility
+- **Semantic HTML**: Proper use of `<button>`, `<table>`, `<dialog>`, and ARIA attributes ensures screen-reader compatibility.
+- **Focus Management**: Modal dialogs trap focus when open, and all interactive elements are keyboard-navigable.
 
----
+### Responsiveness
+- **Mobile-First**: Tailwind’s responsive utilities adapt the game board and dashboard to various screen sizes—from phones to desktops.
+- **Flexible Layouts**: Utility classes (e.g., `grid`, `flex`, `min-h-screen`) ensure components stretch or shrink smoothly.
 
 ## 3. Styling and Theming
 
-**Approach**
-- **Global Styles (`globals.css`)**: Resets, base typography, and common utility classes.
-- **Section Styles (`theme.css` in dashboard)**: Styles specific to the dashboard area (colors, layouts).
-- We follow a **BEM-inspired naming** for classes when writing new CSS to avoid conflicts and keep selectors clear.
+### Styling Approach
+- **Tailwind CSS**: Utility-first classes for margins, padding, colors, and typography. No additional pre-processor is needed.
+- **BEM-Like Naming (Optional)**: For any custom CSS modules, use simple, readable class names (e.g., `.game-board__cell`).
 
-**Visual Style**: Modern flat design with subtle shadows for depth. Clear spacing and large touch targets on mobile.
+### Theming
+- **Light & Dark Modes**: Managed by `next-themes`. Tailwind’s `dark:` modifier provides alternate styles.
+- **Dynamic Switching**: A toggle in the settings menu writes the chosen theme to localStorage and rehydrates on page load.
 
-**Color Palette**
-- **Primary Blue**: #1E90FF  (buttons, highlights)
-- **Secondary Navy**: #2C3E50  (header, sidebar background)
-- **Accent Cyan**: #00CEC9  (links, hover states)
-- **Neutral Light**: #F8F9FA  (page backgrounds)
-- **Neutral Dark**: #2D3436  (text, icons)
+### Visual Style
+- **Overall Feel**: Modern, flat design with subtle glassmorphism accents (semi-transparent panels with soft shadows) on dialogs and score overlays.
 
-**Font**
-- **Inter** (sans-serif): Clean, modern, highly legible on screens. Fallback to system fonts like `-apple-system, BlinkMacSystemFont, sans-serif`.
+### Color Palette
+- Primary: #4F46E5 (Indigo 600)
+- Secondary: #ECC94B (Yellow 400)
+- Accent: #38BDF8 (Sky 400)
+- Background: #F9FAFB (Gray 50) for light, #1F2937 (Gray 800) for dark
+- Surface/Card: #FFFFFF for light, #374151 (Gray 700) for dark
+- Success: #48BB78 (Green 400)
+- Danger: #F56565 (Red 400)
 
-**Theming**
-- To keep a consistent look, all colors and font sizes are defined in CSS variables in `globals.css`:
-  ```css
-  :root {
-    --color-primary: #1E90FF;
-    --color-secondary: #2C3E50;
-    --color-accent: #00CEC9;
-    --color-bg: #F8F9FA;
-    --color-text: #2D3436;
-    --font-family: 'Inter', sans-serif;
-  }
-  ```
-- Components consume these variables for backgrounds, borders, and text.
-
----
+### Typography
+- **Font Family**: Inter, with a fallback to system-ui.
+- **Font Weights**: Regular (400) for body text, Medium (500) for buttons, and Bold (700) for headings.
 
 ## 4. Component Structure
 
-**File Layout**
-- `/app` (top-level folder)
-  - `layout.tsx`: Global wrapper (nav, footer).
-  - `page.tsx`: Landing or redirect logic.
-  - `/sign-in`, `/sign-up`, `/dashboard`, `/api/auth`
-    - Each has its own `layout.tsx` and `page.tsx`.
-- **Common Components**: Put reusable UI pieces (buttons, inputs, cards) into a `/components` folder at the project root.
+### Organization
+- **components/**: Houses reusable UI pieces. Suggested subfolder: `components/game/` for game-specific components (`GameBoard.tsx`, `Snake.tsx`, `Food.tsx`).
+- **app/**: Contains page and layout files. e.g., `app/play/page.tsx` for the game screen, `app/dashboard/page.tsx` for the player dashboard.
+- **lib/**: Utilities like authentication helpers (`lib/auth.ts`).
+- **db/schema/**: Drizzle ORM schema files (extend with `game.ts` for scores).
 
-**Reusability & Encapsulation**
-- Components are self-contained: each has its own styles (class names scoped to BEM) and behavior.
-- Shared logic (e.g., API calls) lives in `/lib` or `/hooks` so pages import only what they need.
-
-**Benefits**
-- **Easier Maintenance**: Fix a bug in one button component, and it updates everywhere.
-- **Better Team Collaboration**: Developers can own specific components or pages without stepping on each other’s code.
-
----
+### Reuse and Modularity
+- Each component focuses on one responsibility: rendering the board, handling input, or displaying data. This makes testing and future changes straightforward.
 
 ## 5. State Management
 
-**Current Approach**
-- **Local State**: React `useState` and `useEffect` for form values, loading flags, and error messages.
-- **Server State**: Fetch data (e.g., dashboard JSON) directly in page components or using React Server Components.
+### Local Component State
+- **React Hooks**: `useState`, `useReducer` manage core game state (snake position, direction, food coordinates, score, and game-over flag).
 
-**Sharing State**
-- **React Context**: A simple auth context (`AuthContext`) holds the user’s session info, login/logout methods, and makes it available to any component.
-  - Located in `/context/AuthContext.tsx`.
+### Shared or Global State
+- **React Context** (optional): For global theme or authenticated user info across components.
 
-**Future Growth**
-- If complexity grows (deeply nested data, multiple user roles), consider:
-  - **Redux Toolkit** or **Zustand** for centralized state.
-  - Query libraries like **React Query** or **SWR** for caching and re-fetch logic.
-
----
+### Data Fetching State
+- **SWC / Fetch API**: Simple `fetch` calls to Next.js API routes for leaderboard and score submissions. Responses update local state.
 
 ## 6. Routing and Navigation
 
-**Routing Library**
-- Built into **Next.js App Router**. Each folder under `/app` becomes a route automatically.
-- Layouts (`layout.tsx`) and pages (`page.tsx`) are colocated for that route.
+### Routing
+- **Next.js App Router**: File-based routes under `app/`. Adding a `page.tsx` file automatically creates a route.
+- **Dynamic Routes**: Use `[param]` syntax for any dynamic segments (e.g., `/api/scores/[id]`).
 
-**Protected Pages**
-- The dashboard’s `layout.tsx` checks for a valid session (via cookie or context). If missing, it issues a server-side redirect to `/sign-in`.
-
-**Navigation Structure**
-- **Header**: Present in global layout with the app logo and conditional Sign In/Sign Out links.
-- **Sidebar**: Included in `dashboard/layout.tsx` with links to dashboard sections (expandable in future).
-
----
+### Navigation
+- **Link Component**: `next/link` to navigate between pages without full reloads.
+- **Protected Routes**: Server components check authentication and redirect unauthenticated users to `/login`.
 
 ## 7. Performance Optimization
 
-1. **Code Splitting**: Next.js automatically breaks code by route. Users only load JS needed for the current page.
-2. **Lazy Loading**: For large components (charts, maps), wrap with `next/dynamic` to load them only when needed.
-3. **Image Optimization**: Use Next.js `<Image>` component to serve responsive, compressed images.
-4. **Caching**:
-   - Static assets (CSS, fonts) use long cache headers.
-   - API responses can be cached or ISR (Incremental Static Regeneration) applied.
-5. **Minification & Compression**: Next.js production builds automatically minify JS and CSS, and enable Brotli/Gzip on the CDN.
-
-These steps ensure fast page loads and smooth interactions.
-
----
+- **Code Splitting**: Next.js automatically splits code per page and dynamically imported component.
+- **Lazy Loading**: Use `next/dynamic` for heavy components like the game board if initial load needs trimming.
+- **Asset Optimization**: Tailwind CSS purge removes unused styles; Next.js optimizes images and fonts.
+- **Memoization**: Use `React.memo` and `useCallback` to prevent unnecessary re-renders in the game loop.
 
 ## 8. Testing and Quality Assurance
 
-**Unit Tests**
-- **Jest** + **React Testing Library** for components and utility functions.
-- Example: test that the Sign In form shows an error message when fields are empty.
+### Unit and Integration Tests
+- **Jest & React Testing Library**: Test small units—collision detection, score calculations, UI rendering.
+- **Coverage**: Aim for at least 80% coverage on new game logic modules.
 
-**Integration Tests**
-- Combine multiple components and hooks; test API calls with **msw** (Mock Service Worker).
+### End-to-End Tests
+- **Cypress** (or Playwright): Script user flows like logging in, playing a quick game, submitting a score, and viewing the leaderboard.
 
-**End-to-End (E2E) Tests**
-- **Cypress** or **Playwright** to simulate real user flows: signing up, logging in, and viewing the dashboard.
-
-**Linting & Formatting**
-- **ESLint** enforces code style and catches common bugs.
-- **Prettier** applies consistent formatting.
-- **Git Hooks** (via Husky) run linting/tests before each commit.
-
-**Continuous Integration (CI)**
-- **GitHub Actions** runs tests and lint on each pull request, preventing regressions.
-
----
+### Linting and Formatting
+- **ESLint**: Enforce code style and catch common bugs.
+- **Prettier**: Auto-format code for consistency.
 
 ## 9. Conclusion and Overall Frontend Summary
 
-The `codeguide-starter` frontend is built on modern, well-established tools—Next.js, React, and TypeScript—and follows clear principles around usability, accessibility, and maintainability. Its file-based structure, component-driven approach, and CSS-variable theming keep things organized and consistent.
+This frontend setup—built on Next.js, React, and Tailwind—provides a scalable, maintainable, and high-performance foundation for a web-based Snake game. Key highlights:
+- A **component-driven architecture** that keeps UI code modular and testable.
+- **TypeScript** and **linting** tools that maintain code quality.
+- **Theming** and **styling** powered by `next-themes` and Tailwind for a modern flat look with glassmorphism accents.
+- A clear **state and routing** strategy leveraging React hooks and Next.js App Router.
+- **Performance optimizations** baked in, from code splitting to CSS purging.
+- A robust **testing** approach using Jest, React Testing Library, and end-to-end tests.
 
-Key takeaways:
-- **Scalable Structure**: Add new features by creating new folders under `app/` without touching a central router.
-- **Component Reuse**: Shared UI pieces live in one place, making updates quick and error-free.
-- **Simple Styling**: Global and section-specific CSS, underpinned by CSS variables, ensures a unified look.
-- **Smooth Performance**: Next.js automatic optimizations plus best practices like lazy loading and caching.
-- **Quality Assurance**: A testing plan that covers unit, integration, and E2E scenarios, enforced by CI.
-
-With these guidelines, any developer coming into the project can understand how the pieces fit together, how to follow existing patterns, and how to keep the app fast, reliable, and easy to grow.
+With these guidelines, anyone can confidently understand, extend, and maintain the frontend of the codeguide-starter-snake-game project, ensuring a smooth developer experience and an enjoyable game for players.
